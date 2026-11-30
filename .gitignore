@@ -1,0 +1,20 @@
+# Виртуальные окружения и кеш Python
+.venv/
+.venv_audit/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Артефакты PyInstaller и локальные релизы
+build/
+build_onedir/
+dist/
+dist_onedir/
+release/
+*.spec
+
+# Файлы среды разработки
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
