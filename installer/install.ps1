@@ -1,5 +1,5 @@
-# Установка WebP Gallery Downloader в профиль текущего пользователя.
-# Запускать через install.bat двойным щелчком.
+# Install WebP Gallery Downloader for the current user.
+# Launch this script through install.bat.
 
 $ErrorActionPreference = 'Stop'
 
@@ -9,12 +9,12 @@ $exeName = 'WebP Gallery Downloader.exe'
 $exe = Join-Path $target $exeName
 
 if (-not (Test-Path -LiteralPath (Join-Path $source $exeName))) {
-    Write-Host 'Не найден файл приложения рядом со скриптом установки.' -ForegroundColor Red
-    Read-Host 'Нажмите Enter, чтобы закрыть окно'
+    Write-Host 'Application files were not found next to the installer.' -ForegroundColor Red
+    Read-Host 'Press Enter to close'
     exit 1
 }
 
-# Закрываем экземпляр приложения текущего пользователя, чтобы файлы не были заняты.
+# Close a running instance before replacing its files.
 Get-Process -Name 'WebP Gallery Downloader' -ErrorAction SilentlyContinue | Stop-Process -Force
 
 if (Test-Path -LiteralPath $target) {
@@ -38,7 +38,7 @@ foreach ($folder in @($desktop, $startMenu)) {
 }
 
 Write-Host ''
-Write-Host "Установлено в: $target" -ForegroundColor Green
-Write-Host 'Ярлык добавлен на рабочий стол и в меню «Пуск».' -ForegroundColor Green
+Write-Host "Installed to: $target" -ForegroundColor Green
+Write-Host 'Shortcuts were added to the desktop and Start menu.' -ForegroundColor Green
 
 Start-Process -FilePath $exe

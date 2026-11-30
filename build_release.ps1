@@ -14,7 +14,7 @@ $packageRoot = Join-Path $releaseRoot $packageName
 $archivePath = Join-Path $releaseRoot "$packageName.zip"
 
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
-    throw "Не найдено окружение Python: $python"
+    throw "Python environment not found: $python"
 }
 
 & $python -m PyInstaller --noconfirm --clean --onedir --windowed `
@@ -28,7 +28,7 @@ if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     "main.py"
 
 if ($LASTEXITCODE -ne 0) {
-    throw "PyInstaller завершился с кодом $LASTEXITCODE"
+    throw "PyInstaller exited with code $LASTEXITCODE"
 }
 
 if (Test-Path -LiteralPath $packageRoot) {
@@ -40,4 +40,4 @@ Copy-Item -LiteralPath (Join-Path $releaseRoot $appName) -Destination $packageRo
 Copy-Item -LiteralPath "installer\install.bat", "installer\install.ps1" -Destination $packageRoot
 Compress-Archive -LiteralPath $packageRoot -DestinationPath $archivePath -Force
 
-Write-Host "Готово: $archivePath" -ForegroundColor Green
+Write-Host "Done: $archivePath" -ForegroundColor Green
