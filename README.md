@@ -1,7 +1,15 @@
-﻿# WebP Gallery Downloader
+# WebP Gallery Downloader
 
 Настольное приложение на Python + PyQt6: находит изображения в галерее
 на указанной веб-странице, скачивает их и сохраняет в JPG, PNG или WEBP.
+
+Актуальная версия — **1.2.0**.
+
+## Скриншоты
+
+![Главное окно](docs/screenshots/main-window.png)
+
+![Выгрузка: индикатор прогресса](docs/screenshots/download-progress.png)
 
 ## Возможности
 
@@ -13,7 +21,8 @@
 - сквозная нумерация файлов по порядку галереи: `01.jpg`, `02.jpg`, …;
 - загрузка и конвертация в фоновом потоке, интерфейс не подвисает;
 - индикатор «сколько из скольких» и строка состояния;
-- короткие понятные сообщения об ошибках вместо трассировок Python.
+- короткие понятные сообщения об ошибках вместо трассировок Python;
+- копирайт и ссылки автора в нижней части окна.
 
 ## Требования
 
@@ -117,17 +126,19 @@ webp-gallery-downloader/
 │   ├── utils.py                  # нормализация URL, безопасное имя файла
 │   └── workers.py                # поток DownloadWorker: поиск → загрузка → конвертация
 ├── services/
-│   ├── page_parser.py            # HTML → список ссылок на WebP
+│   ├── page_parser.py            # HTML → список ссылок на изображения
 │   ├── image_downloader.py       # HTTP: страница и изображения, таймауты, лимиты
 │   └── image_converter.py        # Pillow: проверка, конвертация, сохранение
 ├── tests/
-│   ├── test_parser.py            # 9 тестов парсера
-│   ├── test_converter.py         # 13 тестов конвертера
+│   ├── test_parser.py            # 13 тестов парсера
+│   ├── test_converter.py         # 19 тестов конвертера
 │   └── fixtures/fotorama_gallery.html
 ├── assets/
 │   ├── icons/app.ico             # иконка приложения
 │   └── version_info.txt          # данные версии для .exe
-├── dist_onedir/                  # собранное приложение и install.bat/install.ps1
+├── docs/screenshots/             # изображения для README
+├── installer/                    # install.bat и install.ps1
+├── release/                      # результат сборки (создаётся скриптом)
 └── .venv/                        # локальное окружение (не часть исходников)
 ```
 
