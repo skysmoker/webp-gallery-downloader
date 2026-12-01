@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QProgressBar,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -54,6 +55,17 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._connect_signals()
+        self._lock_minimum_height()
+
+    def _lock_minimum_height(self) -> None:
+        """Фиксирует высоту окна, при которой поля не сжимаются при показе прогресса."""
+        self.progress.setVisible(True)
+        required = self.centralWidget().minimumSizeHint().height()
+        self.progress.setVisible(False)
+
+        self.setMinimumHeight(max(440, required))
+        if self.height() < required:
+            self.resize(self.width(), required)
 
     # ------------------------------------------------------------------ UI
 
@@ -97,6 +109,8 @@ class MainWindow(QMainWindow):
     def _build_card(self) -> QFrame:
         card = QFrame()
         card.setObjectName("Card")
+        # Карточка не должна сжиматься, когда внизу появляется индикатор прогресса.
+        card.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
 
         layout = QVBoxLayout(card)
         layout.setContentsMargins(22, 20, 22, 22)
