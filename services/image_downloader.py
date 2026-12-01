@@ -17,7 +17,7 @@ def create_session() -> requests.Session:
     session.headers.update(
         {
             "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,image/webp,image/*;q=0.8,*/*;q=0.5",
+            "Accept": "image/avif,image/webp,image/*,*/*;q=0.8",
         }
     )
     return session
@@ -26,7 +26,11 @@ def create_session() -> requests.Session:
 def fetch_page(session: requests.Session, url: str) -> str:
     """Скачивает HTML страницы и возвращает текст."""
     try:
-        response = session.get(url, timeout=TIMEOUT)
+        response = session.get(
+            url,
+            timeout=TIMEOUT,
+            headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"},
+        )
     except requests.Timeout:
         raise DownloadError("Страница не ответила вовремя") from None
     except requests.RequestException:
@@ -50,7 +54,10 @@ def download_image(session: requests.Session, url: str) -> bytes:
                 raise DownloadError(f"Изображение недоступно (код ответа {response.status_code})")
 
             content_type = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            if content_type and not content_type.startswith("image/"):
+            # Часть серверов отдаёт картинки с неточным типом (octet-stream или без
+            # заголовка). Отбрасываем только заведомо не изображения — настоящий
+            # формат всё равно проверяется по содержимому после скачивания.
+            if content_type.startswith("text/") or content_type in ("application/json", "application/xml"):
                 raise DownloadError("Сервер вернул не изображение")
 
             buffer = bytearray()

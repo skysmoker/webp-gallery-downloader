@@ -1,4 +1,4 @@
-"""Тесты поиска WebP-изображений (без обращения к сети)."""
+"""Тесты поиска изображений (без обращения к сети)."""
 
 import unittest
 from pathlib import Path
@@ -22,6 +22,7 @@ class GalleryFixtureTest(unittest.TestCase):
                 "https://example.com/img/news/1/full/aaa111.webp",
                 "https://example.com/img/news/1/full/bbb222.webp",
                 "https://example.com/img/news/1/full/ccc333.webp",
+                "https://example.com/img/news/1/full/ddd444.jpg",
             ],
         )
 
@@ -47,14 +48,66 @@ class AttributeSearchTest(unittest.TestCase):
         urls = find_gallery_images(html, PAGE_URL)
         self.assertEqual(urls, ["https://example.com/img/a-1600.webp"])
 
-    def test_non_webp_images_ignored(self):
+    def test_supported_formats_are_found(self):
         html = """
         <div class="gallery">
           <img src="/img/one.jpg">
-          <img src="/img/two.png">
+          <img src="/img/two.jpeg">
+          <img src="/img/three.png">
+          <img src="/img/four.gif">
+          <img src="/img/five.bmp">
+          <img src="/img/six.tif">
+          <img src="/img/seven.tiff">
+          <img src="/img/eight.avif">
+          <img src="/img/nine.webp">
         </div>
         """
-        self.assertEqual(find_gallery_images(html, PAGE_URL), [])
+        urls = find_gallery_images(html, PAGE_URL)
+        self.assertEqual(
+            urls,
+            [
+                "https://example.com/img/one.jpg",
+                "https://example.com/img/two.jpeg",
+                "https://example.com/img/three.png",
+                "https://example.com/img/four.gif",
+                "https://example.com/img/five.bmp",
+                "https://example.com/img/six.tif",
+                "https://example.com/img/seven.tiff",
+                "https://example.com/img/eight.avif",
+                "https://example.com/img/nine.webp",
+            ],
+        )
+
+    def test_image_without_extension_in_gallery(self):
+        """Адрес без расширения допускается: формат проверится по содержимому."""
+        html = '<div class="gallery"><img data-src="/img/photo/12345"></div>'
+        self.assertEqual(find_gallery_images(html, PAGE_URL), ["https://example.com/img/photo/12345"])
+
+    def test_extensionless_link_is_not_followed(self):
+        """Ссылка без расширения может вести на страницу — её не скачиваем."""
+        html = '<div class="gallery"><a href="/news/42"><img src="/img/thumb.webp"></a></div>'
+        self.assertEqual(find_gallery_images(html, PAGE_URL), ["https://example.com/img/thumb.webp"])
+
+    def test_picture_source_is_preferred(self):
+        html = """
+        <div class="gallery">
+          <picture>
+            <source type="image/avif" srcset="/img/photo-800.avif 800w, /img/photo-1600.avif 1600w">
+            <img src="/img/photo.jpg" alt="">
+          </picture>
+        </div>
+        """
+        urls = find_gallery_images(html, PAGE_URL)
+        self.assertEqual(urls, ["https://example.com/img/photo-1600.avif"])
+
+    def test_svg_is_ignored(self):
+        html = """
+        <div class="gallery">
+          <img src="/img/picture.svg">
+          <img src="/img/photo.png">
+        </div>
+        """
+        self.assertEqual(find_gallery_images(html, PAGE_URL), ["https://example.com/img/photo.png"])
 
     def test_duplicates_removed(self):
         html = """

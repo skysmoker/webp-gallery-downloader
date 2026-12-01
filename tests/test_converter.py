@@ -106,6 +106,43 @@ class FileNameTest(unittest.TestCase):
             self.assertEqual(path.suffix, ".png")
 
 
+class SourceFormatTest(unittest.TestCase):
+    """Разные исходные форматы конвертируются в выбранный пользователем."""
+
+    def _convert(self, source_bytes: bytes, target_format: str) -> Image.Image:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = convert_and_save(source_bytes, Path(tmp), "01", target_format)
+            image = Image.open(path)
+            image.load()
+            return image
+
+    def test_gif_to_jpg(self):
+        result = self._convert(make_image("RGB", color=(10, 20, 30), image_format="GIF"), "jpg")
+        self.assertEqual(result.format, "JPEG")
+
+    def test_bmp_to_png(self):
+        result = self._convert(make_image("RGB", color=(10, 20, 30), image_format="BMP"), "png")
+        self.assertEqual(result.format, "PNG")
+
+    def test_tiff_to_webp(self):
+        result = self._convert(make_image("RGB", color=(10, 20, 30), image_format="TIFF"), "webp")
+        self.assertEqual(result.format, "WEBP")
+
+    def test_avif_to_jpg(self):
+        result = self._convert(make_image("RGB", color=(10, 20, 30), image_format="AVIF"), "jpg")
+        self.assertEqual(result.format, "JPEG")
+
+    def test_jpeg_to_png(self):
+        result = self._convert(make_image("RGB", color=(10, 20, 30), image_format="JPEG"), "png")
+        self.assertEqual(result.format, "PNG")
+
+    def test_size_is_preserved_for_all_sources(self):
+        for source_format in ("GIF", "BMP", "TIFF", "AVIF", "JPEG", "PNG", "WEBP"):
+            with self.subTest(source_format=source_format):
+                result = self._convert(make_image("RGB", size=(64, 48), image_format=source_format), "jpg")
+                self.assertEqual(result.size, (64, 48))
+
+
 class InvalidInputTest(unittest.TestCase):
     def test_broken_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -149,4 +149,9 @@ QLabel#Status {
     font-size: 12px;
     color: %(muted)s;
 }
+
+QLabel#Copyright {
+    font-size: 11px;
+    color: #9AA1AB;
+}
 """ % COLORS

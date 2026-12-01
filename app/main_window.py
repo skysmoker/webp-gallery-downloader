@@ -63,7 +63,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root_widget)
 
         root = QVBoxLayout(root_widget)
-        root.setContentsMargins(28, 26, 28, 20)
+        root.setContentsMargins(28, 26, 28, 16)
         root.setSpacing(18)
 
         root.addLayout(self._build_header())
@@ -78,6 +78,7 @@ class MainWindow(QMainWindow):
         root.addWidget(self.progress)
 
         root.addLayout(self._build_footer())
+        root.addLayout(self._build_copyright())
 
     def _build_header(self) -> QVBoxLayout:
         header = QVBoxLayout()
@@ -157,6 +158,29 @@ class MainWindow(QMainWindow):
         footer.addWidget(self.status_label, 1, Qt.AlignmentFlag.AlignVCenter)
         footer.addWidget(self.upload_button, 0, Qt.AlignmentFlag.AlignVCenter)
         return footer
+
+    def _build_copyright(self) -> QHBoxLayout:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+
+        author = QLabel("© Ivan Cherkez")
+        author.setObjectName("Copyright")
+
+        links = QLabel(
+            '<a href="https://t.me/SkySmoker" style="color:#6B7280;text-decoration:none;">'
+            "@SkySmoker</a>"
+            '<span style="color:#C4C9D1;"> | </span>'
+            '<a href="https://github.com/skysmoker/" style="color:#6B7280;text-decoration:none;">'
+            "GitHub</a>"
+        )
+        links.setObjectName("Copyright")
+        links.setOpenExternalLinks(True)
+        links.setCursor(Qt.CursorShape.PointingHandCursor)
+
+        row.addWidget(author, 0, Qt.AlignmentFlag.AlignLeft)
+        row.addStretch(1)
+        row.addWidget(links, 0, Qt.AlignmentFlag.AlignRight)
+        return row
 
     def _field_label(self, text: str) -> QLabel:
         label = QLabel(text)

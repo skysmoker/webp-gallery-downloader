@@ -4,7 +4,6 @@ from pathlib import Path
 
 from PyQt6.QtCore import QThread, pyqtSignal
 
-from app.utils import filename_stem
 from services.image_converter import ConversionError, convert_and_save
 from services.image_downloader import DownloadError, create_session, download_image, fetch_page
 from services.page_parser import find_gallery_images
@@ -56,7 +55,7 @@ class DownloadWorker(QThread):
             self.status.emit("Поиск изображений…")
             urls = find_gallery_images(html, self._page_url)
             if not urls:
-                self.error.emit("На странице не найдено изображений WebP")
+                self.error.emit("На странице не найдено изображений")
                 return
 
             found = len(urls)
@@ -72,13 +71,17 @@ class DownloadWorker(QThread):
             reasons = {"download": 0, "convert": 0, "write": 0}
             self.progress.emit(0, total)
 
-            for index, url in enumerate(urls, start=1):
+            # Номера назначаются до загрузки: порядок галереи фиксируется заранее
+            # и не зависит от скорости скачивания отдельных изображений.
+            numbered = [(f"{number:02d}", url) for number, url in enumerate(urls, start=1)]
+
+            for position, (number, url) in enumerate(numbered, start=1):
                 if self._cancelled:
                     return
 
                 try:
                     data = download_image(session, url)
-                    convert_and_save(data, self._folder, filename_stem(url), self._target_format)
+                    convert_and_save(data, self._folder, number, self._target_format)
                     saved += 1
                 except DownloadError:
                     skipped += 1
@@ -91,8 +94,8 @@ class DownloadWorker(QThread):
                     skipped += 1
                     reasons["write"] += 1
 
-                self.progress.emit(index, total)
-                self.status.emit(f"Загрузка: {index} из {total}")
+                self.progress.emit(position, total)
+                self.status.emit(f"Загрузка: {position} из {total}")
 
             self.status.emit("Загрузка завершена")
             self.completed.emit(saved, skipped, _main_reason(reasons))

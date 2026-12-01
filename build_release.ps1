@@ -1,6 +1,6 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-    [string]$Version = "1.1.0"
+    [string]$Version = "1.2.0"
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,3 +44,4 @@ Copy-Item -LiteralPath "installer\install.bat", "installer\install.ps1" -Destina
 Compress-Archive -LiteralPath $packageRoot -DestinationPath $archivePath -Force
 
 Write-Host "Done: $archivePath" -ForegroundColor Green
+

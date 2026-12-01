@@ -1,10 +1,12 @@
-# Install WebP Gallery Downloader for the current user.
+# Install WebP Gallery Downloader into ProgramData.
 # Launch this script through install.bat.
 
 $ErrorActionPreference = 'Stop'
 
 $source = Join-Path $PSScriptRoot 'WebP Gallery Downloader'
-$target = Join-Path $env:LOCALAPPDATA 'Programs\WebP Gallery Downloader'
+# ProgramData выбран вместо профиля пользователя: антивирусы ограничивают
+# запись приложениям, запущенным из пользовательских каталогов.
+$target = Join-Path $env:ProgramData 'WebP Gallery Downloader'
 $exeName = 'WebP Gallery Downloader.exe'
 $exe = Join-Path $target $exeName
 
@@ -16,9 +18,22 @@ if (-not (Test-Path -LiteralPath (Join-Path $source $exeName))) {
 
 # Close a running instance before replacing its files.
 Get-Process -Name 'WebP Gallery Downloader' -ErrorAction SilentlyContinue | Stop-Process -Force
+Start-Sleep -Milliseconds 800
+
+# Повторяем удаление: Windows не сразу освобождает файлы закрытого процесса.
+for ($attempt = 1; $attempt -le 5; $attempt++) {
+    if (-not (Test-Path -LiteralPath $target)) { break }
+    try {
+        Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop
+    } catch {
+        Start-Sleep -Milliseconds 700
+    }
+}
 
 if (Test-Path -LiteralPath $target) {
-    Remove-Item -LiteralPath $target -Recurse -Force
+    Write-Host 'Не удалось удалить предыдущую версию: закройте приложение и повторите.' -ForegroundColor Red
+    Read-Host 'Press Enter to close'
+    exit 1
 }
 New-Item -ItemType Directory -Path $target | Out-Null
 Copy-Item -Path (Join-Path $source '*') -Destination $target -Recurse -Force

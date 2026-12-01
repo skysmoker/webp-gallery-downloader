@@ -1,4 +1,4 @@
-"""Поиск WebP-изображений галереи в HTML-коде страницы.
+"""Поиск изображений галереи в HTML-коде страницы.
 
 Модуль не работает с сетью: на вход подаётся HTML и адрес страницы,
 на выходе — список абсолютных ссылок на изображения.
@@ -41,15 +41,28 @@ SKIP_URL_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Расширения, по которым ссылка распознаётся как файл изображения.
-IMAGE_EXTENSIONS = (".webp", ".jpg", ".jpeg", ".png", ".gif", ".avif")
+# Растровые форматы, которые принимает приложение.
+IMAGE_EXTENSIONS = (
+    ".webp",
+    ".jpg",
+    ".jpeg",
+    ".png",
+    ".gif",
+    ".bmp",
+    ".tif",
+    ".tiff",
+    ".avif",
+)
+
+# Расширения, которые заведомо не являются растровыми изображениями.
+NON_IMAGE_EXTENSIONS = (".svg", ".html", ".htm", ".php", ".js", ".css", ".pdf", ".zip")
 
 # Минимальная сторона, ниже которой изображение считается миниатюрой.
 MIN_SIDE = 150
 
 
 def find_gallery_images(html: str, page_url: str) -> list[str]:
-    """Возвращает уникальные абсолютные ссылки на WebP-изображения галереи.
+    """Возвращает уникальные абсолютные ссылки на изображения галереи.
 
     Порядок ссылок совпадает с порядком в документе.
     """
@@ -75,49 +88,74 @@ def _find_containers(soup: BeautifulSoup) -> list:
 
 
 def _collect_from_container(container, page_url: str) -> list[str]:
+    """Собирает ссылки в порядке документа: ссылки, <source> и <img>."""
     urls: list[str] = []
 
-    # 1. Ссылки на полноразмерные изображения: <a href="...webp"><img ...></a>
-    #    Если ссылка ведёт на изображение другого формата, картинка внутри —
-    #    миниатюра, её тоже пропускаем.
-    linked_images = set()
-    for link in container.find_all("a", href=True):
-        raw_href = link["href"].strip()
-        absolute = _prepare_url(raw_href, page_url)
-        if absolute:
-            urls.append(absolute)
-            linked_images.update(id(img) for img in link.find_all("img"))
-        elif _is_image_url(raw_href):
-            linked_images.update(id(img) for img in link.find_all("img"))
+    for element in container.find_all(["a", "img", "source"]):
+        name = element.name
 
-    # 2. Сами <img>: ссылка на картинку внутри такой же ссылки уже учтена выше.
-    for image in container.find_all("img"):
-        if id(image) in linked_images:
-            continue
-        if _too_small(image):
+        # Ссылка на полноразмерное изображение: <a href="...jpg"><img ...></a>.
+        if name == "a":
+            absolute = _prepare_url(element.get("href", ""), page_url, allow_extensionless=False)
+            if absolute:
+                urls.append(absolute)
             continue
 
-        candidate = _largest_webp_from_attrs(image)
+        # Вариант внутри <picture>: обычно AVIF/WebP, а <img> — запасной формат.
+        if name == "source":
+            if element.find_parent("picture") is None:
+                continue
+            srcset = element.get("srcset") or element.get("data-srcset")
+            candidate = _largest_from_srcset(srcset) if srcset else None
+            if candidate and _acceptable_image_url(candidate):
+                absolute = _prepare_url(candidate, page_url, allow_extensionless=True)
+                if absolute:
+                    urls.append(absolute)
+            continue
+
+        # <img>: пропускаем, если ссылка-обёртка или <picture> уже дали адрес.
+        if _covered_by_container(element):
+            continue
+        if _too_small(element):
+            continue
+
+        candidate = _image_from_attrs(element)
         if candidate:
-            absolute = _prepare_url(candidate, page_url)
+            absolute = _prepare_url(candidate, page_url, allow_extensionless=True)
             if absolute:
                 urls.append(absolute)
 
     return urls
 
 
-def _largest_webp_from_attrs(image) -> str | None:
-    """Первый подходящий WebP из атрибутов <img>, затем самый крупный из srcset."""
+def _covered_by_container(image) -> bool:
+    """Проверяет, что адрес картинки уже получен из ссылки или <picture>."""
+    link = image.find_parent("a", href=True)
+    if link and _is_image_url(link.get("href", "")):
+        return True
+
+    picture = image.find_parent("picture")
+    if picture is not None:
+        for source in picture.find_all("source"):
+            srcset = source.get("srcset") or source.get("data-srcset")
+            if srcset and _largest_from_srcset(srcset):
+                return True
+
+    return False
+
+
+def _image_from_attrs(image) -> str | None:
+    """Первый подходящий адрес из атрибутов <img>, затем самый крупный из srcset."""
     for attr in IMAGE_ATTRS:
         value = image.get(attr)
-        if value and _is_webp(value):
+        if value and _acceptable_image_url(value):
             return value
 
     for attr in ("srcset", "data-srcset"):
         value = image.get(attr)
         if value:
             candidate = _largest_from_srcset(value)
-            if candidate and _is_webp(candidate):
+            if candidate and _acceptable_image_url(candidate):
                 return candidate
 
     return None
@@ -164,18 +202,30 @@ def _too_small(image) -> bool:
     return False
 
 
-def _is_webp(raw_url: str) -> bool:
-    path = urlsplit(raw_url).path.lower()
-    return path.endswith(".webp")
+def _extension(raw_url: str) -> str:
+    """Расширение файла в нижнем регистре или пустая строка."""
+    name = urlsplit(raw_url).path.rsplit("/", 1)[-1]
+    if "." not in name:
+        return ""
+    return "." + name.rsplit(".", 1)[1].lower()
 
 
 def _is_image_url(raw_url: str) -> bool:
-    """Проверяет, что ссылка указывает на файл изображения любого формата."""
-    path = urlsplit(raw_url).path.lower()
-    return path.endswith(IMAGE_EXTENSIONS)
+    return _extension(raw_url) in IMAGE_EXTENSIONS
 
 
-def _prepare_url(raw_url: str, page_url: str) -> str | None:
+def _acceptable_image_url(raw_url: str) -> bool:
+    """Адрес с известным расширением или вовсе без расширения.
+
+    Формат без расширения подтверждается уже после скачивания — по содержимому.
+    """
+    extension = _extension(raw_url)
+    if extension in IMAGE_EXTENSIONS:
+        return True
+    return extension == ""
+
+
+def _prepare_url(raw_url: str, page_url: str, allow_extensionless: bool) -> str | None:
     """Приводит ссылку к абсолютному виду и отбрасывает неподходящие адреса."""
     value = (raw_url or "").strip()
     if not value:
@@ -186,12 +236,18 @@ def _prepare_url(raw_url: str, page_url: str) -> str | None:
 
     if parts.scheme not in ("http", "https"):
         return None
-    if not _is_webp(absolute):
-        return None
     if SKIP_URL_RE.search(parts.path):
         return None
 
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+    extension = _extension(absolute)
+    if extension in IMAGE_EXTENSIONS:
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+    if extension in NON_IMAGE_EXTENSIONS:
+        return None
+    if extension == "" and allow_extensionless:
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+
+    return None
 
 
 def _dedupe(urls: list[str]) -> list[str]:
